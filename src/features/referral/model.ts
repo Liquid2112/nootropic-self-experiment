@@ -198,7 +198,7 @@ export function unlockMessage(p: UnlockPayload, supplement: string): string {
 
 export function referralMessage(code: string): string {
   return [
-    `I'm testing whether my supplements actually work, blind, with Placebo. Use my code ${code}${REFERRAL_REWARDS_LIVE ? ' and we both get a free month' : ''}.`,
+    `I'm testing whether my supplements actually work with Placebo. Use my code ${code}${REFERRAL_REWARDS_LIVE ? ' and we both get a free month' : ''}.`,
     referralLink(code),
   ].join('\n\n');
 }

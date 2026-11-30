@@ -19,6 +19,9 @@ export type CelebrationProps = {
   /** Main button label. */
   actionLabel?: string;
   onContinue: () => void;
+  /** Optional second action above the main button, e.g. share. */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   /** Extra content between the rewards and the button. */
   children?: React.ReactNode;
 };
@@ -36,6 +39,8 @@ export function Celebration({
   footnote,
   actionLabel = 'Continue',
   onContinue,
+  secondaryLabel,
+  onSecondary,
   children,
 }: CelebrationProps) {
   const [pop] = useState(() => new Animated.Value(0));
@@ -88,6 +93,9 @@ export function Celebration({
 
       <View style={styles.footer}>
         {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+        {secondaryLabel && onSecondary ? (
+          <Button variant="tang" label={secondaryLabel} onPress={onSecondary} fullWidth />
+        ) : null}
         <Button label={actionLabel} onPress={onContinue} fullWidth />
       </View>
       <Confetti count={big ? 110 : 70} />

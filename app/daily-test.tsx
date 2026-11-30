@@ -55,6 +55,12 @@ import {
 } from '@/screens/battery/ink';
 import { claimProgress, type GameState, type ProgressDelta } from '@/features/gamification';
 import { Celebration } from '@/components/game';
+import { dailyShareText, type DailyShare } from '@/features/share';
+import { loadDailyShare } from '@/features/share/store';
+import { loadReminderTime, windowFor } from '@/features/notifications/prefs';
+import { DailyShareCard } from '@/screens/DailyShareCard';
+import type { ViewRef } from '@/screens/ShareCard';
+import { shareCard, shareText } from '@/screens/share';
 import { Icon, Brian, type IconName } from '@/brand';
 import { Card, Scaffold, Slider, brand, fonts, spacing } from '@/ui';
 import { BASELINE_DAYS } from '@/engines/experiment';
@@ -161,6 +167,8 @@ export default function DailyTestScreen() {
 
   const [recorded, setRecorded] = useState(true);
   const [reward, setReward] = useState<{ game: GameState; delta: ProgressDelta } | null>(null);
+  const [share, setShare] = useState<DailyShare | null>(null);
+  const shareRef = useRef<ViewRef | null>(null);
 
   const startedAtRef = useRef<string>(new Date().toISOString());
   const startHourRef = useRef<number>(localHourOf(new Date()));
@@ -198,7 +206,7 @@ export default function DailyTestScreen() {
       dayIndex,
       startedAt: startedAtRef.current,
       startLocalHour: startHourRef.current,
-      window: DEFAULT_CHECK_IN_WINDOW,
+      window: windowFor(DEFAULT_CHECK_IN_WINDOW, loadReminderTime(db)),
       deviceModel: deviceModelLabel(readPlatformInfo()),
       ...(has('pvt') ? { pvtPlannedTrials: pvtSchedule.length, pvtReactionTimesMs: rtRef.current } : {}),
       ...(has('nback')
@@ -232,6 +240,11 @@ export default function DailyTestScreen() {
     if (dayIndex >= -1) trackOnce(`baseline:${experiment.id}`, 'baseline_completed');
     // XP and badges only count that a check-in happened, never its scores.
     setReward(claimProgress(db));
+    try {
+      setShare(loadDailyShare(db, experiment));
+    } catch {
+      setShare(null);
+    }
     setPhase({ kind: 'saved' });
   }, [
     experiment,
@@ -410,7 +423,14 @@ export default function DailyTestScreen() {
 
   // saved
   if (recorded && reward) {
+    const onShare = async () => {
+      if (!share) return;
+      const text = dailyShareText(share);
+      const ok = await shareCard(shareRef, text);
+      if (!ok) await shareText(text);
+    };
     return (
+      <>
       <Celebration
         title="Check-in complete!"
         subtitle={`${battery.length} tests, one more clean data point for your experiment.`}
@@ -419,7 +439,14 @@ export default function DailyTestScreen() {
         footnote="Scores stay sealed until your verdict. See you tomorrow."
         actionLabel="Back to today"
         onContinue={() => router.replace('/')}
+        {...(share ? { secondaryLabel: 'Share my streak', onSecondary: onShare } : {})}
       />
+      {share ? (
+        <View style={styles.offscreen} pointerEvents="none">
+          <DailyShareCard ref={shareRef} share={share} />
+        </View>
+      ) : null}
+      </>
     );
   }
   return (
@@ -700,6 +727,7 @@ const styles = StyleSheet.create({
   sleepSyncedRow: { gap: spacing.xs },
   sleepOverride: { fontSize: 15, fontFamily: fonts.semibold, color: brand.lilacDeep },
   hidden: { display: 'none' },
+  offscreen: { position: 'absolute', left: -9999, top: 0 },
   beliefHint: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, color: brand.muted },
   lightCard: { gap: spacing.lg, borderRadius: 24 },
   lineup: { gap: spacing.sm, paddingTop: spacing.xs },

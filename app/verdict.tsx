@@ -15,8 +15,10 @@ import {
 import { experiments, getDatabase, healthNights, type ScheduleDay } from "@/db";
 import { addDays, selfBlindPassphrase } from "@/engines/experiment";
 import { useExperimentData } from "@/screens/useExperimentData";
-import { ShareCard, type ViewRef } from "@/screens/ShareCard";
-import { shareCard } from "@/screens/share";
+import { ShareCard, VERDICT_CARD_EXPORT, type ViewRef } from "@/screens/ShareCard";
+import { shareCard, shareText } from "@/screens/share";
+import { buildGrid, verdictShareText } from "@/features/share";
+import { loadShareDays } from "@/features/share/store";
 import { referralMessage, referralState } from "@/features/referral";
 import { track, trackOnce } from "@/features/analytics";
 import { localDay } from "@/features/gamification";
@@ -108,6 +110,27 @@ export default function VerdictScreen() {
     const ok = await shareCard(
       shareRef,
       referralCode ? referralMessage(referralCode) : undefined,
+      VERDICT_CARD_EXPORT,
+    );
+    setShareNote(ok ? null : "Sharing isn\u2019t available on this device.");
+    if (ok) track("verdict_shared");
+  }
+
+  const shareDays = loadShareDays(getDatabase(), experiment?.id ?? "");
+
+  async function onShareText() {
+    if (!vm || !experiment) return;
+    const ok = await shareText(
+      verdictShareText({
+        supplementName,
+        verdictLabel: VERDICT_STYLE[vm.primary.dbVerdict].label,
+        headline: vm.primary.verdictSentence,
+        effect: vm.primary.effectSentence ?? null,
+        grid: buildGrid(shareDays, Number.MAX_SAFE_INTEGER),
+        checkedIn: shareDays.filter((d) => d.checkedIn).length,
+        totalDays: experiment.lengthDays,
+        code: referralCode,
+      }),
     );
     setShareNote(ok ? null : "Sharing isn\u2019t available on this device.");
     if (ok) track("verdict_shared");
@@ -201,6 +224,9 @@ export default function VerdictScreen() {
           {vm.adherenceMet && (
             <Button variant="tang" label="Share my result" onPress={onShare} />
           )}
+          {vm.adherenceMet && (
+            <Button variant="secondary" label="Share as text" onPress={onShareText} />
+          )}
           {shareNote && (
             <Text style={[styles.cardBody, styles.center]}>{shareNote}</Text>
           )}
@@ -236,7 +262,8 @@ export default function VerdictScreen() {
           supplementName={supplementName}
           primary={vm.primary}
           monthlyCost={vm.monthlyCost}
-          blinded={experiment.blindingMode !== "none"}
+          days={shareDays}
+          totalDays={experiment.lengthDays}
           referralCode={referralCode}
         />
       </View>

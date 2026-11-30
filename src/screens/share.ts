@@ -28,12 +28,16 @@ function loadViewShot(): ViewShotModule | null {
  * Capture `ref` to a PNG file URI. Returns null when view-shot is unavailable
  * (so a headless test or unsupported platform doesn't crash).
  */
-export async function captureCard(ref: RefObject<ViewRef | null>): Promise<string | null> {
+export async function captureCard(
+  ref: RefObject<ViewRef | null>,
+  size: { width: number; height: number } = { width: 1080, height: 1920 },
+): Promise<string | null> {
   const viewShot = loadViewShot();
   if (!viewShot || !ref.current) return null;
   try {
-    // Export at 1080x1920, the native size for TikTok, Reels and Stories.
-    return await viewShot.captureRef(ref.current, { format: 'png', quality: 1, width: 1080, height: 1920 });
+    // Default 1080x1920 for TikTok, Reels and Stories; pass 1080x1350 (4:5)
+    // for Reddit and feed posts, which show it uncropped.
+    return await viewShot.captureRef(ref.current, { format: 'png', quality: 1, ...size });
   } catch {
     return null;
   }
@@ -48,14 +52,26 @@ export async function captureCard(ref: RefObject<ViewRef | null>): Promise<strin
 export async function shareCard(
   ref: RefObject<ViewRef | null>,
   message = 'My Placebo experiment result',
+  size?: { width: number; height: number },
 ): Promise<boolean> {
-  const uri = await captureCard(ref);
+  const uri = await captureCard(ref, size);
   if (!uri) return false;
   try {
     // Lazy import so the native module isn't required at module load.
     const { Share } = await import('react-native');
     await Share.share({ url: uri, message });
     return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Open the OS share sheet with plain text; it offers Copy as well. */
+export async function shareText(message: string): Promise<boolean> {
+  try {
+    const { Share } = await import('react-native');
+    const res = await Share.share({ message });
+    return res.action !== Share.dismissedAction;
   } catch {
     return false;
   }
