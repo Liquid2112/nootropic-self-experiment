@@ -15,6 +15,9 @@
  */
 import type { CheckInWindow } from '@/features/daily-loop';
 
+/** A local time of day. */
+export type ReminderTime = { hour: number; minute: number };
+
 /** A reminder the app wants the OS to deliver. */
 export type ReminderPlan = {
   /** Stable key so re-scheduling replaces rather than duplicates. */
@@ -30,6 +33,11 @@ export type ReminderPlan = {
 export type BuildRemindersInput = {
   /** The experiment's check-in window (drives the two fire times). */
   window: CheckInWindow;
+  /**
+   * The user's chosen morning reminder time. When set, the dose reminder fires
+   * then instead of at the window start.
+   */
+  time?: ReminderTime;
   /** Instruction text to show in the morning notification (today's call only). */
   morningInstruction: string;
 };
@@ -42,15 +50,18 @@ export type BuildRemindersInput = {
  * notification.
  */
 export function buildDailyReminders(input: BuildRemindersInput): ReminderPlan[] {
-  const { window, morningInstruction } = input;
-  const reminderHour = Math.max(window.startHour, window.endHour - 1);
+  const { window, morningInstruction, time } = input;
+  const morningHour = time?.hour ?? window.startHour;
+  const lastHour = Math.max(window.startHour, window.endHour - 1);
+  // The check-in nudge always lands after the morning reminder.
+  const reminderHour = time ? Math.min(23, Math.max(lastHour, morningHour + 1)) : lastHour;
   return [
     {
       id: 'daily-dose-instruction',
       title: "Today's dose",
       body: morningInstruction,
-      hour: window.startHour,
-      minute: 0,
+      hour: morningHour,
+      minute: time?.minute ?? 0,
     },
     {
       id: 'daily-check-in',
@@ -240,4 +251,63 @@ export async function scheduleOneOff(reminder: OneOffReminder, adapter: Notifica
   }
   await adapter.scheduleAt(reminder);
   return true;
+}
+
+/** Id of the one-off "streak ends at midnight" nudge, so it is replaced, never stacked. */
+export const STREAK_NUDGE_ID = 'streak-at-risk';
+
+/**
+ * Pure: the next "your streak is about to end" nudge, or null when there is no
+ * streak to protect. It fires at 8 PM (or two hours after a late reminder time,
+ * capped at 10 PM). Before that hour today and not yet checked in, it is for
+ * today. Otherwise it is for tomorrow, when the streak you build today will be
+ * the one at risk. It reads only whether a streak exists, never any score.
+ */
+export function buildStreakNudge(input: {
+  streak: number;
+  now: Date;
+  reminder?: ReminderTime;
+}): OneOffReminder | null {
+  const { streak, now, reminder } = input;
+  if (streak < 1) {
+    return null;
+  }
+  const hour = reminder && reminder.hour >= 19 ? Math.min(22, reminder.hour + 2) : 20;
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+  if (date.getTime() <= now.getTime()) {
+    date.setDate(date.getDate() + 1);
+  }
+  const days = `${streak}-day`;
+  return {
+    id: STREAK_NUDGE_ID,
+    title: `Your ${days} streak ends at midnight`,
+    body: 'One 2-minute check-in keeps it alive.',
+    date,
+  };
+}
+
+/**
+ * Replace the streak nudge: cancel the old one and, when there is a streak to
+ * protect and a check-in is still due, schedule the next. Quietly does nothing
+ * when permission is off or the module is absent.
+ */
+export async function syncStreakNudge(
+  input: { streak: number; checkedInToday: boolean; now?: Date; reminder?: ReminderTime },
+  adapter: NotificationsAdapter,
+): Promise<boolean> {
+  try {
+    await adapter.cancel?.(STREAK_NUDGE_ID);
+  } catch {
+    // Nothing scheduled.
+  }
+  const now = input.now ?? new Date();
+  const nudge = buildStreakNudge({ streak: input.streak, now, reminder: input.reminder });
+  if (!nudge) {
+    return false;
+  }
+  // Done for today: skip today's slot so the nudge never fires after a check-in.
+  if (input.checkedInToday && nudge.date.toDateString() === now.toDateString()) {
+    nudge.date.setDate(nudge.date.getDate() + 1);
+  }
+  return scheduleOneOff(nudge, adapter);
 }

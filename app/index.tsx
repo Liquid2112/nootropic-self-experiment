@@ -27,7 +27,14 @@ import {
   type GameState,
   type ProgressDelta,
 } from '@/features/gamification';
-import { cancelDailyReminders, loadNotificationsAdapter, scheduleDailyReminders } from '@/features/notifications';
+import {
+  cancelDailyReminders,
+  loadNotificationsAdapter,
+  scheduleDailyReminders,
+  syncStreakNudge,
+  type ReminderTime,
+} from '@/features/notifications';
+import { formatReminderTime, loadReminderTime, windowFor } from '@/features/notifications/prefs';
 import { RESUME_WARNING, activePause, endExperimentForSafety, resumeExperiment } from '@/features/safety';
 import { track, trackOnce } from '@/features/analytics';
 import { rewardCopy } from '@/config/referralRewards';
@@ -53,6 +60,8 @@ type Loaded = {
   checkedIn: Set<number>;
   /** Set while the run is paused after a logged bad reaction. */
   pause: AdverseEvent | null;
+  /** The user's chosen daily reminder time. */
+  reminder: ReminderTime;
 };
 
 function longDate(now: Date): string {
@@ -113,6 +122,7 @@ export default function TodayScreen() {
     }
     setLoaded({
       pause,
+      reminder: loadReminderTime(db),
       experiment,
       schedule,
       view,
@@ -170,11 +180,16 @@ export default function TodayScreen() {
   const instruction = loaded?.view.instruction;
   const experimentId = loaded?.experiment.id;
   const paused = loaded?.pause != null;
+  const reminderHour = loaded?.reminder.hour;
+  const reminderMinute = loaded?.reminder.minute;
+  const streakNow = loaded?.game.streak.current ?? 0;
+  const checkedInToday = loaded?.game.today.checkIn ?? false;
   useEffect(() => {
     if (!experimentId || !instruction) {
       return;
     }
     let cancelled = false;
+    const time: ReminderTime = { hour: reminderHour ?? 8, minute: reminderMinute ?? 0 };
     void (async () => {
       const adapter = await loadNotificationsAdapter();
       if (cancelled) {
@@ -185,14 +200,44 @@ export default function TodayScreen() {
         return;
       }
       await scheduleDailyReminders(
-        { window: DEFAULT_CHECK_IN_WINDOW, morningInstruction: instruction },
+        {
+          window: windowFor(DEFAULT_CHECK_IN_WINDOW, time),
+          time,
+          morningInstruction: instruction,
+        },
         adapter,
       );
     })();
     return () => {
       cancelled = true;
     };
-  }, [experimentId, instruction, paused]);
+  }, [experimentId, instruction, paused, reminderHour, reminderMinute]);
+
+  // "Your streak ends at midnight" nudge: one at a time, moved to the next
+  // evening once today's check-in is in, and off while the run is paused.
+  useEffect(() => {
+    if (!experimentId || reminderHour === undefined || reminderMinute === undefined) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const adapter = await loadNotificationsAdapter();
+      if (cancelled) {
+        return;
+      }
+      await syncStreakNudge(
+        {
+          streak: paused ? 0 : streakNow,
+          checkedInToday,
+          reminder: { hour: reminderHour, minute: reminderMinute },
+        },
+        adapter,
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [experimentId, paused, streakNow, checkedInToday, reminderHour, reminderMinute]);
 
   const [confirm, setConfirm] = useState<'resume' | 'end' | null>(null);
   const onResume = useCallback(() => {
@@ -275,6 +320,16 @@ export default function TodayScreen() {
             <StreakFlame count={game.streak.current} atRisk={game.streak.atRisk} />
           </Pressable>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Daily reminder time"
+          onPress={() => router.push('/reminders')}
+          style={({ pressed }) => [styles.reminderChip, pressed && styles.pressed]}
+        >
+          <Icon name="clock" size={14} color={brand.muted} />
+          <Text style={styles.reminderText}>{`Daily reminder ${formatReminderTime(loaded.reminder)}`}</Text>
+        </Pressable>
 
         {game.streak.atRisk ? (
           <View style={styles.riskBanner}>
@@ -699,6 +754,8 @@ const styles = StyleSheet.create({
   doseButtonText: { fontSize: 15, fontFamily: fonts.semibold, color: brand.paper },
   windowText: { fontSize: 13, fontFamily: fonts.medium, color: brand.muted },
   pressed: { opacity: 0.7 },
+  reminderChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  reminderText: { fontSize: 13, fontFamily: fonts.medium, color: brand.muted },
   checkIn: { backgroundColor: brand.ink, borderRadius: 28, paddingHorizontal: 20, paddingVertical: 22, gap: 16 },
   checkInHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   checkInTitle: { fontSize: 26, letterSpacing: -0.6, fontFamily: fonts.display, color: brand.paper },

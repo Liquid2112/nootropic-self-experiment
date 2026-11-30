@@ -118,6 +118,7 @@ function ThemedStack() {
         <Stack.Screen name="dictionary/index" options={{ title: "Library" }} />
         <Stack.Screen name="dictionary/[id]" options={{ title: "" }} />
         <Stack.Screen name="health" options={{ title: "Health sync" }} />
+        <Stack.Screen name="reminders" options={{ title: "Reminders" }} />
         <Stack.Screen name="privacy-settings" options={{ title: "Privacy" }} />
         <Stack.Screen
           name="bad-reaction"
