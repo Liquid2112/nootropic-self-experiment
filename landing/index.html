@@ -85,6 +85,13 @@ footer nav{all:unset;display:flex;gap:20px;flex-wrap:wrap}
 @media(max-width:860px){.hero,.verdict{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.close{grid-template-columns:minmax(0,1fr)}.close svg{display:none}}
 @media(max-width:600px){.faq{grid-template-columns:minmax(0,1fr)}.grid{gap:4px}.day{border-radius:7px;font-size:11px}.navcta{padding:8px 13px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.bob{animation:bob 3.2s ease-in-out infinite;transform-origin:60px 100px}@keyframes bob{50%{transform:translateY(-4px) rotate(2deg)}}}
+.shots{margin-top:28px;display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(5vw,16px) 18px;margin-inline:calc(-1 * max(5vw,16px));scrollbar-width:thin}
+.shots figure{margin:0;flex:0 0 clamp(220px,24vw,290px);scroll-snap-align:start}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:640/1391;border-radius:26px;border:1.5px solid var(--line);background:#15131C}
+.shotcta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:10px}
+.shotcta a.btn{text-decoration:none;display:inline-block}
+.shotcta span{color:var(--muted);font-size:14px}
+@media(min-width:1260px){.shots{overflow:visible;margin-inline:0;padding-inline:0;justify-content:space-between}.shots figure{flex:1 1 0}.shots figure:nth-child(n+6){display:none}}
 </style>
 <script>
   // PostHog: page views and waitlist signups only. No autocapture, no session
@@ -149,6 +156,16 @@ footer nav{all:unset;display:flex;gap:20px;flex-wrap:wrap}
       <div class="legend"><span><i style="background:var(--lilacsoft)"></i>Baseline</span><span><i style="background:color-mix(in srgb,var(--tang) 22%,var(--card))"></i>ON</span><span><i style="background:var(--seal)"></i>OFF / upcoming</span><span><i style="background:var(--ink)"></i>Verdict</span></div>
       <div class="seal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Results stay locked until day 28, so you can't talk yourself into an answer.</div>
     </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0" id="app">
+  <div class="wrap">
+    <h2>The app, for real</h2>
+    <p class="lede" style="margin-top:12px">Pick a supplement, check in for two minutes a day, get your answer on day 21 to 28.</p>
+  </div>
+  <div class="wrap"><div class="shots" tabindex="0" aria-label="App screenshots, scroll sideways"><figure><img src="shots/01-hook.webp" width="640" height="1391" loading="lazy" alt="Placebo home screen: find out if your supplement works"></figure><figure><img src="shots/02-verdict.webp" width="640" height="1391" loading="lazy" alt="Verdict screen: 18.2 ms faster on ON days with a 90% range"></figure><figure><img src="shots/03-randomized.webp" width="640" height="1391" loading="lazy" alt="The app randomizes ON and OFF days"></figure><figure><img src="shots/04-daily-test.webp" width="640" height="1391" loading="lazy" alt="The 2-minute daily brain test"></figure><figure><img src="shots/05-countdown.webp" width="640" height="1391" loading="lazy" alt="Countdown to verdict day"></figure><figure><img src="shots/06-health.webp" width="640" height="1391" loading="lazy" alt="Sleep and health data alongside your results"></figure><figure><img src="shots/07-library.webp" width="640" height="1391" loading="lazy" alt="Library of supplements to test"></figure></div>
+    <div class="shotcta"><a class="btn" href="#join">Get early access</a><span>Screens from the current build. Details may change before launch.</span></div>
   </div>
 </section>
 
